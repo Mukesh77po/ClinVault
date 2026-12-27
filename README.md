@@ -31,3 +31,19 @@ python -m clinvault run --data ".\data" --out ".\out-unshifted" --no-date-shift
 
 Set `CLINVAULT_HMAC_KEY` to reuse pseudonyms across output folders. Otherwise,
 a local `.clinvault.key` is generated in the output folder.
+
+## Aggregate API
+
+Start the local aggregate API with:
+
+```powershell
+python -m clinvault serve --db ".\out\clinvault.duckdb"
+```
+
+It exposes only `POST /aggregate-count`. Requests use typed diagnosis, drug,
+lab, and age filters; the API never accepts SQL or returns rows. Counts below
+10, or with fewer than 10 patients in the complement, are refused.
+
+Differencing and overlapping-query attacks are still possible; query logging,
+overlap checks, rate limits, and statistical noise are not implemented. Keep
+the API local/trusted until those controls exist.

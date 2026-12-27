@@ -25,7 +25,28 @@ def main() -> int:
         action="store_true",
         help="disable the default patient-specific date shift",
     )
+    serve = commands.add_parser("serve", help="serve aggregate queries over a normalized database")
+    serve.add_argument("--db", required=True, type=Path, help="path to clinvault.duckdb")
+    serve.add_argument("--host", default="127.0.0.1")
+    serve.add_argument("--port", default=8000, type=int)
     args = parser.parse_args()
+
+    if args.command == "serve":
+        try:
+            import uvicorn
+
+            from .api import create_app
+
+            uvicorn.run(
+                create_app(args.db),
+                host=args.host,
+                port=args.port,
+                access_log=False,
+            )
+        except (OSError, RuntimeError):
+            print("ClinVault API could not start.", file=sys.stderr)
+            return 2
+        return 0
 
     try:
         summary = run_pipeline(

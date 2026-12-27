@@ -1,0 +1,34 @@
+# ClinVault design and limits
+
+## Design
+
+The CLI reads the four CSVs, validates and normalizes dates/units, and writes
+accepted records to DuckDB. A row is accepted, rejected, or removed, and
+aggregate rule counts preserve the reason. Exact duplicates are removed;
+same-key rows with different payloads are retained and flagged. RxNorm products
+map to one or more generic ingredients using a local table.
+
+Before output, IDs are HMAC-SHA256 pseudonyms and all stored dates receive one
+stable, non-zero shift per patient. Event ages are calculated from original
+dates and stored before shifting, so age-at-event queries are not changed by
+leap-day boundaries. A table/column allowlist removes payload signatures and
+text-valued observations from the published database. API requests accept only
+typed diagnosis, drug, lab, and age filters; SQL is fixed in code and values
+are bound parameters.
+
+## Limits and follow-up
+
+Counts below 10 and counts whose complement is below 10 are refused. This
+prevents one small query from revealing a small group, but does **not** prevent
+differencing or overlapping-query attacks. For example, two individually
+allowed cohorts that differ by one person can be subtracted to infer that
+person's membership. This protection is **not implemented**. A production
+service should add per-user query logging, overlap checks, rate limits, and
+possibly noise or coarse rounding before exposing the API.
+
+The API has no authentication, user-specific query budget, overlap detection,
+or differential privacy. It should remain local/trusted until those controls
+exist. Sixteen medication codes with ambiguous or brand-only descriptions
+remain explicitly unmapped. Text lab results are counted and dropped from the
+published database to avoid emitting uncontrolled free text; numeric lab
+queries remain available.
