@@ -47,3 +47,6 @@ lab, and age filters; the API never accepts SQL or returns rows. Counts below
 Differencing and overlapping-query attacks are still possible; query logging,
 overlap checks, rate limits, and statistical noise are not implemented. Keep
 the API local/trusted until those controls exist.
+
+Synthetic malformed-input and query privacy cases, including the documented
+differencing limitation, are described in `BREAK_IT.md`.
