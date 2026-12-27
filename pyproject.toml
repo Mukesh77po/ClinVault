@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "clinvault"
+version = "0.1.0"
+description = "Privacy-first clinical data normalization and cohort engine"
+requires-python = ">=3.11"
+dependencies = ["duckdb>=1.1"]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[tool.setuptools]
+packages = ["clinvault"]
+
+[tool.setuptools.package-data]
+clinvault = ["*.csv"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
