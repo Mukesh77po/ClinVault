@@ -29,7 +29,31 @@ def main() -> int:
     serve.add_argument("--db", required=True, type=Path, help="path to clinvault.duckdb")
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", default=8000, type=int)
+    canary = commands.add_parser("canary", help="run the synthetic privacy leak check")
+    canary.add_argument("--data", required=True, type=Path, help="folder containing the four CSV files")
+    canary.add_argument(
+        "--as-of",
+        type=dt.date.fromisoformat,
+        default=dt.date.today(),
+        help="reject future dates relative to YYYY-MM-DD (default: today)",
+    )
     args = parser.parse_args()
+
+    if args.command == "canary":
+        from .canary import CanaryError, run_privacy_canary
+
+        try:
+            report = run_privacy_canary(args.data, args.as_of)
+        except CanaryError as exc:
+            print(f"ClinVault canary failed: {exc}", file=sys.stderr)
+            return 1
+        print(
+            "ClinVault canary passed: "
+            f"{report['canaries_scanned']} markers scanned across "
+            f"{report['files_scanned']} output files and "
+            f"{report['database_text_columns_scanned']} database text columns."
+        )
+        return 0
 
     if args.command == "serve":
         try:

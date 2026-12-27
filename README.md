@@ -50,3 +50,16 @@ the API local/trusted until those controls exist.
 
 Synthetic malformed-input and query privacy cases, including the documented
 differencing limitation, are described in `BREAK_IT.md`.
+
+## Privacy canary
+
+Run the canary against any input folder:
+
+```powershell
+python -m clinvault canary --data ".\data"
+```
+
+It copies the source files to a temporary directory, plants synthetic names,
+addresses, and ID values, runs the pipeline, and scans every generated file
+plus every text column in the DuckDB database. Any hit produces a non-zero exit
+code and a generic error without echoing the canary value.
