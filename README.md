@@ -63,3 +63,21 @@ It copies the source files to a temporary directory, plants synthetic names,
 addresses, and ID values, runs the pipeline, and scans every generated file
 plus every text column in the DuckDB database. Any hit produces a non-zero exit
 code and a generic error without echoing the canary value.
+
+## Independent verification
+
+The plain-Python verifier reads the original CSVs directly and compares its
+answer with fresh shifted and unshifted DuckDB runs:
+
+```powershell
+python -m clinvault verify --data ".\data" --out ".\verification"
+```
+
+It writes only match flags and, when the API suppression rule permits it, the
+aggregate research answer. It never writes patient-level details.
+
+## Demo
+
+From Bash (including Git Bash or WSL), run `bash demo.sh [data-folder]
+[output-folder]`. The script runs tests, builds the database, starts the local
+API, and submits the research cohort query.

@@ -37,7 +37,37 @@ def main() -> int:
         default=dt.date.today(),
         help="reject future dates relative to YYYY-MM-DD (default: today)",
     )
+    verify = commands.add_parser(
+        "verify",
+        help="compare plain-Python raw-data computation with both engine modes",
+    )
+    verify.add_argument("--data", required=True, type=Path, help="folder containing the four CSV files")
+    verify.add_argument("--out", required=True, type=Path, help="directory for verification.json")
+    verify.add_argument(
+        "--as-of",
+        type=dt.date.fromisoformat,
+        default=dt.date.today(),
+        help="reject future dates relative to YYYY-MM-DD (default: today)",
+    )
     args = parser.parse_args()
+
+    if args.command == "verify":
+        from .verify import VerificationError, verify_research_result
+
+        try:
+            report = verify_research_result(args.data, args.out, args.as_of)
+        except VerificationError as exc:
+            print(f"ClinVault verification failed: {exc}", file=sys.stderr)
+            return 1
+        if report["answer_suppressed"]:
+            print("Independent Python matches both engine modes; answer is suppressed.")
+        else:
+            print(
+                "Independent Python matches both engine modes. "
+                f"Research answer: {report['research_answer']}."
+            )
+        print(f"Verification report: {args.out / 'verification.json'}")
+        return 0
 
     if args.command == "canary":
         from .canary import CanaryError, run_privacy_canary

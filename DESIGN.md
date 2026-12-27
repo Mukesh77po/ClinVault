@@ -32,3 +32,17 @@ exist. Sixteen medication codes with ambiguous or brand-only descriptions
 remain explicitly unmapped. Text lab results are counted and dropped from the
 published database to avoid emitting uncontrolled free text; numeric lab
 queries remain available.
+
+`python -m clinvault verify` also computes the research cohort directly from
+the raw CSVs in standard Python and compares that result with fresh shifted and
+unshifted DuckDB runs. It uses the verified local ingredient mapping and the
+explicit HbA1c conversion rule, but does not read the normalized database for
+the independent calculation.
+
+## AI log summary
+
+AI assisted with profiling, implementation, and synthetic tests. It initially
+misread timestamp fields as invalid dates and first used a slow insert path;
+both were corrected and recorded in `AI_LOG.md`. Unverified drug identities and
+non-convertible units were deliberately left unmapped/rejected rather than
+guessed.
