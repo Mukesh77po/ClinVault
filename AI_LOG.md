@@ -76,10 +76,16 @@
 - Added an independent plain-Python CSV computation and a verifier that compares
   it with fresh shifted and unshifted DuckDB runs. It emits the answer only when
   the same count/complement suppression thresholds permit it.
+- Kept the independent calculation isolated from the pipeline, normalized
+  tables, and ingredient lookup; it uses the raw medication description so
+  recognizable metformin combination products are included.
+- Added hand-worked tests for a combination product, mmol/mol conversion,
+  impossible dates, unknown patients, and the `--as-of` boundary.
 - Added a 20-patient synthetic reusability test with different identifiers;
   both engine modes and the raw-file computation match.
 - Added `demo.sh` and completed README/DESIGN documentation.
-- Full-data verification matched the independent Python answer in both shifted
-  and unshifted runs. The aggregate answer was 66 and passed the API's
-  count/complement suppression thresholds.
-- Final `python -m pytest -q`: 12 passed.
+- Full-data verification matched the independent Python result in both shifted
+  and unshifted runs. The answer was 66 and passed the API's count/complement
+  suppression thresholds. Direct pipeline runs in both modes had identical
+  row accounting: 1,875,073 accepted, 14,710 rejected, 1,249 removed.
+- Final `python -m pytest -q`: 17 passed.

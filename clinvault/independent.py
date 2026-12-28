@@ -6,7 +6,6 @@ import csv
 import datetime as dt
 import math
 import re
-from collections import defaultdict
 from pathlib import Path
 
 
@@ -32,18 +31,12 @@ def _completed_years(birth: dt.date, event: dt.date) -> int:
     return years
 
 
-def _metformin_codes() -> set[str]:
-    mapping = Path(__file__).with_name("drug_ingredient.csv")
-    result: set[str] = set()
-    with mapping.open(encoding="utf-8", newline="") as handle:
-        for row in csv.DictReader(handle):
-            if row["INGREDIENT"].casefold() == "metformin":
-                result.add(row["CODE"])
-    return result
-
-
 def count_research_question(data_dir: Path, as_of: dt.date) -> tuple[int, int]:
-    """Return (distinct qualifying patients, valid patient denominator)."""
+    """Read raw CSVs only; return (qualifying patients, valid patient denominator).
+
+    The independent path uses the raw drug description, not the normalized
+    DuckDB tables or the RxNorm-to-ingredient mapping.
+    """
     data_dir = Path(data_dir)
     patients: dict[str, tuple[dt.date, dt.date | None]] = {}
     with (data_dir / "patients.csv").open(
@@ -92,7 +85,6 @@ def count_research_question(data_dir: Path, as_of: dt.date) -> tuple[int, int]:
             diabetes.add(patient_id)
 
     first_metformin: dict[str, tuple[dt.date, int]] = {}
-    metformin_codes = _metformin_codes()
     with (data_dir / "medications.csv").open(
         encoding="utf-8-sig",
         newline="",
@@ -100,7 +92,11 @@ def count_research_question(data_dir: Path, as_of: dt.date) -> tuple[int, int]:
         for row in csv.DictReader(handle):
             patient_id = row.get("PATIENT", "")
             patient = patients.get(patient_id)
-            if patient is None or row.get("CODE") not in metformin_codes:
+            description = row.get("DESCRIPTION", "")
+            if (
+                patient is None
+                or not re.search(r"\bmetformin\b", description, flags=re.IGNORECASE)
+            ):
                 continue
             start = _written_date(row.get("START"))
             stop_value = row.get("STOP", "")

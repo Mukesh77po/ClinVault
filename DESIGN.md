@@ -35,9 +35,10 @@ queries remain available.
 
 `python -m clinvault verify` also computes the research cohort directly from
 the raw CSVs in standard Python and compares that result with fresh shifted and
-unshifted DuckDB runs. It uses the verified local ingredient mapping and the
-explicit HbA1c conversion rule, but does not read the normalized database for
-the independent calculation.
+unshifted DuckDB runs. The independent calculation reads only the four raw CSVs
+and standard-library code: it identifies metformin from the product description
+and applies the explicit HbA1c conversion rule. It does not import the pipeline,
+read the ingredient lookup table, or use cleaned data.
 
 ## AI log summary
 
