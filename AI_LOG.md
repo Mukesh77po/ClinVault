@@ -95,3 +95,11 @@
   posts to the same typed aggregate filter and suppression code; no external
   scripts or patient-level data are used.
 - Added page tests for a successful aggregate response and the refusal case.
+- Diagnosed the reported 503 before changing the UI: the running server pointed
+  at `.\out\clinvault.duckdb`, which did not exist because prior full-data runs
+  had used temporary output folders. The form request was correct and no DB
+  connection/file lock was involved; the API returned its generic missing-DB
+  response. Ran the pipeline into the configured `out` folder.
+- Resolved the configured DB path at app startup, separated refusal/invalid/
+  unavailable UI messages, and confirmed the real-data page returns 66.
+- Final `python -m pytest -q`: 18 passed.

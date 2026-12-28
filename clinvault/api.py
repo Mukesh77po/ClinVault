@@ -72,53 +72,131 @@ class AggregateCount(BaseModel):
 def _research_page(
     values: dict[str, str] | None = None,
     message: str = "",
+    count: int | None = None,
 ) -> str:
     values = values or {}
 
     def field(name: str, default: str) -> str:
         return html.escape(values.get(name, default), quote=True)
 
-    message_html = f"<p role='status'>{html.escape(message)}</p>" if message else ""
+    if count is not None:
+        result_html = (
+            "<div id='result' class='result' role='status' aria-live='polite'>"
+            f"<span>Patients matching the filters</span><strong class='answer'>{count}</strong>"
+            "</div>"
+        )
+    elif message:
+        result_html = (
+            "<p id='result' class='result-message' role='status' aria-live='polite'>"
+            f"{html.escape(message)}</p>"
+        )
+    else:
+        result_html = "<p id='result' role='status' aria-live='polite'></p>"
+
     return f"""<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ClinVault cohort count</title>
+  <title>ClinVault — private cohort counts</title>
   <style>
-    body {{ font: 16px system-ui, sans-serif; max-width: 42rem; margin: 3rem auto; padding: 0 1rem; }}
-    label {{ display: block; margin: 1rem 0; }}
-    input {{ display: block; box-sizing: border-box; margin-top: .3rem; padding: .5rem; width: 100%; }}
-    button {{ padding: .65rem 1rem; }}
-    [role=status] {{ margin-top: 1.5rem; font-weight: 600; }}
+    :root {{ color-scheme: light; font: 16px/1.5 system-ui, sans-serif; color: #172033; background: #f3f6fb; }}
+    body {{ margin: 0; }}
+    header {{ background: #173b70; color: white; padding: 1.25rem max(1.25rem, calc((100% - 60rem) / 2)); }}
+    header h1 {{ margin: 0; font-size: 1.5rem; }}
+    header p {{ margin: .15rem 0 0; color: #e2eaf8; }}
+    main {{ max-width: 60rem; margin: 2.5rem auto; padding: 0 1rem; }}
+    .question {{ margin-bottom: 1.25rem; }}
+    .question h2 {{ margin-bottom: .25rem; }}
+    .card {{ background: white; border: 1px solid #d8e0ec; border-radius: 1rem; box-shadow: 0 8px 28px #173b7012; padding: 1.5rem; }}
+    .form-grid {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.25rem; }}
+    label {{ display: block; font-weight: 650; }}
+    label small {{ display: block; color: #52627a; font-weight: 400; }}
+    input {{ box-sizing: border-box; margin-top: .35rem; padding: .65rem .7rem; width: 100%; border: 1px solid #aebbd0; border-radius: .45rem; font: inherit; }}
+    .actions {{ display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.25rem; }}
+    button {{ border: 0; border-radius: .5rem; padding: .7rem 1rem; font: inherit; font-weight: 650; cursor: pointer; }}
+    .primary {{ color: white; background: #174e91; }}
+    .secondary {{ color: #173b70; background: #e7edf6; }}
+    .result {{ margin-top: 1.5rem; }}
+    .answer {{ display: block; font-size: clamp(3rem, 9vw, 5rem); line-height: 1.1; color: #174e91; }}
+    .result-message {{ font-weight: 700; }}
+    .loading {{ color: #52627a; }}
+    @media (max-width: 600px) {{
+      main {{ margin-top: 1.25rem; }}
+      .card {{ padding: 1rem; }}
+      .form-grid {{ grid-template-columns: 1fr; }}
+    }}
   </style>
 </head>
 <body>
-  <h1>Aggregate cohort count</h1>
-  <p>Only aggregate counts are returned. Small counts are refused.</p>
-  <form method="post" action="/research">
-    <label>Diagnosis code
-      <input name="diagnosis_code" value="{field('diagnosis_code', '44054006')}" required>
-    </label>
-    <label>Drug ingredient
-      <input name="drug_ingredient" value="{field('drug_ingredient', 'metformin')}" required>
-    </label>
-    <label>Lab code
-      <input name="lab_code" value="{field('lab_code', '4548-4')}" required>
-    </label>
-    <label>Lab threshold (strictly greater than)
-      <input type="number" name="lab_value_gt" step="any"
-             value="{field('lab_value_gt', '5.7')}" required>
-    </label>
-    <label>Minimum age at first drug use
-      <input type="number" name="min_age_at_first_drug" min="0" max="120"
-             value="{field('min_age_at_first_drug', '18')}" required>
-    </label>
-    <input type="hidden" name="lab_unit" value="%">
-    <input type="hidden" name="after_first_drug" value="true">
-    <button type="submit">Run research question</button>
-  </form>
-  {message_html}
+  <header>
+    <h1>ClinVault</h1>
+    <p>Privacy-first clinical cohort counts. No individual records are shown.</p>
+  </header>
+  <main>
+    <section class="question">
+      <h2>Research question</h2>
+      <p>How many adults with type 2 diabetes had an HbA1c above 5.7% after their first metformin use?</p>
+    </section>
+    <section class="card" aria-labelledby="filters-title">
+      <h2 id="filters-title">Cohort filters</h2>
+      <form id="cohort-form" method="post" action="/research">
+        <div class="form-grid">
+          <label>Diagnosis
+            <small>Diabetes (SNOMED 44054006)</small>
+            <input name="diagnosis_code" value="{field('diagnosis_code', '44054006')}" required>
+          </label>
+          <label>Drug ingredient
+            <small>Generic ingredient name</small>
+            <input name="drug_ingredient" value="{field('drug_ingredient', 'metformin')}" required>
+          </label>
+          <label>Lab
+            <small>HbA1c (LOINC 4548-4)</small>
+            <input name="lab_code" value="{field('lab_code', '4548-4')}" required>
+          </label>
+          <label>HbA1c threshold
+            <small>Canonical unit: %; comparison is strictly greater than</small>
+            <input type="number" name="lab_value_gt" step="any"
+                   value="{field('lab_value_gt', '5.7')}" required>
+          </label>
+          <label>Minimum age at first drug use
+            <small>Completed years</small>
+            <input type="number" name="min_age_at_first_drug" min="0" max="120"
+                   value="{field('min_age_at_first_drug', '18')}" required>
+          </label>
+        </div>
+        <input type="hidden" name="lab_unit" value="%">
+        <input type="hidden" name="after_first_drug" value="true">
+        <div class="actions">
+          <button class="primary" type="submit">Count patients</button>
+          <button class="secondary" id="reset-research" type="button">Reset to research question</button>
+        </div>
+      </form>
+      {result_html}
+    </section>
+  </main>
+  <script>
+    document.getElementById("cohort-form").addEventListener("submit", () => {{
+      const result = document.getElementById("result");
+      result.textContent = "Counting patients…";
+      result.classList.add("loading");
+      document.querySelector(".primary").disabled = true;
+    }});
+    document.getElementById("reset-research").addEventListener("click", () => {{
+      const form = document.getElementById("cohort-form");
+      form.elements.diagnosis_code.value = "44054006";
+      form.elements.drug_ingredient.value = "metformin";
+      form.elements.lab_code.value = "4548-4";
+      form.elements.lab_value_gt.value = "5.7";
+      form.elements.min_age_at_first_drug.value = "18";
+      form.elements.lab_unit.value = "%";
+      form.elements.after_first_drug.value = "true";
+      const result = document.getElementById("result");
+      result.textContent = "";
+      result.classList.remove("loading");
+      document.querySelector(".primary").disabled = false;
+    }});
+  </script>
 </body>
 </html>"""
 
@@ -219,7 +297,7 @@ def build_count_query(query: AggregateFilter) -> tuple[str, list[object]]:
 def count_patients(database: Path, query: AggregateFilter) -> int:
     database = Path(database)
     if not database.is_file():
-        raise HTTPException(status_code=503, detail="Aggregate query unavailable.")
+        raise HTTPException(status_code=503, detail="Service unavailable.")
 
     connection: duckdb.DuckDBPyConnection | None = None
     try:
@@ -230,7 +308,7 @@ def count_patients(database: Path, query: AggregateFilter) -> int:
         sql, params = build_count_query(query)
         count = connection.execute(sql, params).fetchone()[0]
     except duckdb.Error:
-        raise HTTPException(status_code=500, detail="Aggregate query unavailable.") from None
+        raise HTTPException(status_code=503, detail="Service unavailable.") from None
     finally:
         if connection is not None:
             connection.close()
@@ -242,7 +320,7 @@ def count_patients(database: Path, query: AggregateFilter) -> int:
 
 def create_app(database: Path) -> FastAPI:
     app = FastAPI(title="ClinVault Aggregate API", version="0.1.0")
-    database_path = Path(database)
+    database_path = Path(database).expanduser().resolve()
 
     @app.exception_handler(RequestValidationError)
     async def safe_validation_error(
@@ -252,7 +330,7 @@ def create_app(database: Path) -> FastAPI:
         # Never echo submitted values in validation errors.
         return JSONResponse(
             status_code=422,
-            content={"detail": "Invalid typed filter request."},
+            content={"detail": "Invalid input."},
         )
 
     @app.post("/aggregate-count", response_model=AggregateCount)
@@ -280,7 +358,7 @@ def create_app(database: Path) -> FastAPI:
             query = AggregateFilter.model_validate(clean_values)
         except Exception:
             return HTMLResponse(
-                _research_page(message="Invalid filters. Please review the form."),
+                _research_page(message="Invalid input. Please review the filters."),
                 status_code=422,
             )
 
@@ -288,13 +366,15 @@ def create_app(database: Path) -> FastAPI:
             count = count_patients(database_path, query)
         except HTTPException as exc:
             if exc.status_code == 403:
-                message = "Refused: Count suppressed for privacy."
+                message = "Refused: small group or complement is below 10."
+            elif exc.status_code == 422:
+                message = "Invalid input."
             else:
-                message = "Aggregate query unavailable."
+                message = "Service unavailable."
             return HTMLResponse(
                 _research_page(submitted, message),
                 status_code=exc.status_code,
             )
-        return HTMLResponse(_research_page(submitted, f"Count: {count}"))
+        return HTMLResponse(_research_page(submitted, count=count))
 
     return app

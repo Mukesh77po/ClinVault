@@ -152,7 +152,7 @@ def test_filters_are_typed_allowlisted_and_errors_do_not_echo_values(tmp_path: P
     )
 
     assert response.status_code == 422
-    assert response.json() == {"detail": "Invalid typed filter request."}
+    assert response.json() == {"detail": "Invalid input."}
     assert "Fake Name" not in response.text
     assert "SELECT * FROM patients" not in response.text
 
@@ -174,14 +174,19 @@ def test_simple_research_page_uses_count_and_refusal_logic(tmp_path: Path) -> No
 
     page = client.get("/")
     assert page.status_code == 200
+    assert "<h1>ClinVault</h1>" in page.text
+    assert "How many adults with type 2 diabetes" in page.text
     assert 'name="diagnosis_code"' in page.text
     assert 'name="drug_ingredient"' in page.text
     assert 'name="lab_code"' in page.text
     assert 'name="lab_value_gt"' in page.text
     assert 'name="min_age_at_first_drug"' in page.text
-    assert "Run research question" in page.text
-    assert "<script" not in page.text.lower()
+    assert "Count patients" in page.text
+    assert "Reset to research question" in page.text
+    assert "<script src=" not in page.text.lower()
     assert "src=" not in page.text.lower()
+    assert "fonts.googleapis.com" not in page.text
+    assert "grid-template-columns: 1fr" in page.text
 
     form = {
         "diagnosis_code": "D2",
@@ -194,11 +199,24 @@ def test_simple_research_page_uses_count_and_refusal_logic(tmp_path: Path) -> No
     }
     counted = client.post("/research", data=form)
     assert counted.status_code == 200
-    assert "Count: 10" in counted.text
+    assert "<strong class='answer'>10</strong>" in counted.text
 
     form["diagnosis_code"] = "D_SINGLE"
     refused = client.post("/research", data=form)
     assert refused.status_code == 403
-    assert "Refused: Count suppressed for privacy." in refused.text
-    assert "Count: 1" not in refused.text
+    assert "Refused: small group or complement is below 10." in refused.text
+    assert "small group" in refused.text
     assert "p20" not in refused.text
+
+    form["diagnosis_code"] = "D2"
+    form["lab_value_gt"] = "not-a-number"
+    invalid = client.post("/research", data=form)
+    assert invalid.status_code == 422
+    assert "Invalid input." in invalid.text
+
+    unavailable = TestClient(create_app(tmp_path / "missing.duckdb"))
+    form["lab_value_gt"] = "5.7"
+    service_error = unavailable.post("/research", data=form)
+    assert service_error.status_code == 503
+    assert "Service unavailable." in service_error.text
+    assert "Aggregate query unavailable" not in service_error.text
