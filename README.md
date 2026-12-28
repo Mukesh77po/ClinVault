@@ -83,5 +83,7 @@ aggregate research answer. It never writes patient-level details.
 ## Demo
 
 From Bash (including Git Bash or WSL), run `bash demo.sh [data-folder]
-[output-folder]`. The script runs tests, builds the database, starts the local
-API, and submits the research cohort query.
+[output-folder]`. If omitted, the script creates a fresh ignored output folder
+under `outputs/` and uses port 8001. Set `CLINVAULT_DEMO_PORT` to override the
+port. The script runs tests, builds the database, starts the local API, and
+submits the research cohort query.

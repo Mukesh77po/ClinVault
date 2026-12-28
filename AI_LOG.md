@@ -103,3 +103,7 @@
 - Resolved the configured DB path at app startup, separated refusal/invalid/
   unavailable UI messages, and confirmed the real-data page returns 66.
 - Final `python -m pytest -q`: 18 passed.
+- Checked the Bash demo end-to-end. Git Bash lacked the `python` command, and
+  its environment did not forward a port variable to Windows `python.exe`;
+  added interpreter selection and passed the port as an argument. The rerun
+  passed 18 tests, built the real-data output, and returned `{"count":66}`.
