@@ -14,7 +14,8 @@ dates and stored before shifting, so age-at-event queries are not changed by
 leap-day boundaries. A table/column allowlist removes payload signatures and
 text-valued observations from the published database. API requests accept only
 typed diagnosis, drug, lab, and age filters; SQL is fixed in code and values
-are bound parameters.
+are bound parameters. A small HTML form is served by FastAPI and calls the same
+count logic; it has no build step, external scripts, or row-level output.
 
 ## Limits and follow-up
 

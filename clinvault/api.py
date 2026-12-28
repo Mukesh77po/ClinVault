@@ -1,12 +1,14 @@
 from __future__ import annotations
 
+import html
 from pathlib import Path
 from typing import Annotated
+from urllib.parse import parse_qs
 
 import duckdb
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, StringConstraints, model_validator
 
 
@@ -65,6 +67,60 @@ class AggregateFilter(BaseModel):
 
 class AggregateCount(BaseModel):
     count: int
+
+
+def _research_page(
+    values: dict[str, str] | None = None,
+    message: str = "",
+) -> str:
+    values = values or {}
+
+    def field(name: str, default: str) -> str:
+        return html.escape(values.get(name, default), quote=True)
+
+    message_html = f"<p role='status'>{html.escape(message)}</p>" if message else ""
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ClinVault cohort count</title>
+  <style>
+    body {{ font: 16px system-ui, sans-serif; max-width: 42rem; margin: 3rem auto; padding: 0 1rem; }}
+    label {{ display: block; margin: 1rem 0; }}
+    input {{ display: block; box-sizing: border-box; margin-top: .3rem; padding: .5rem; width: 100%; }}
+    button {{ padding: .65rem 1rem; }}
+    [role=status] {{ margin-top: 1.5rem; font-weight: 600; }}
+  </style>
+</head>
+<body>
+  <h1>Aggregate cohort count</h1>
+  <p>Only aggregate counts are returned. Small counts are refused.</p>
+  <form method="post" action="/research">
+    <label>Diagnosis code
+      <input name="diagnosis_code" value="{field('diagnosis_code', '44054006')}" required>
+    </label>
+    <label>Drug ingredient
+      <input name="drug_ingredient" value="{field('drug_ingredient', 'metformin')}" required>
+    </label>
+    <label>Lab code
+      <input name="lab_code" value="{field('lab_code', '4548-4')}" required>
+    </label>
+    <label>Lab threshold (strictly greater than)
+      <input type="number" name="lab_value_gt" step="any"
+             value="{field('lab_value_gt', '5.7')}" required>
+    </label>
+    <label>Minimum age at first drug use
+      <input type="number" name="min_age_at_first_drug" min="0" max="120"
+             value="{field('min_age_at_first_drug', '18')}" required>
+    </label>
+    <input type="hidden" name="lab_unit" value="%">
+    <input type="hidden" name="after_first_drug" value="true">
+    <button type="submit">Run research question</button>
+  </form>
+  {message_html}
+</body>
+</html>"""
 
 
 def build_count_query(query: AggregateFilter) -> tuple[str, list[object]]:
@@ -202,5 +258,43 @@ def create_app(database: Path) -> FastAPI:
     @app.post("/aggregate-count", response_model=AggregateCount)
     def aggregate_count(query: AggregateFilter) -> AggregateCount:
         return AggregateCount(count=count_patients(database_path, query))
+
+    @app.get("/", response_class=HTMLResponse)
+    def research_form() -> HTMLResponse:
+        return HTMLResponse(_research_page())
+
+    @app.post("/research", response_class=HTMLResponse)
+    async def research_form_result(request: Request) -> HTMLResponse:
+        try:
+            raw_fields = parse_qs(
+                (await request.body()).decode("utf-8"),
+                keep_blank_values=True,
+                strict_parsing=True,
+            )
+            if any(len(values) != 1 for values in raw_fields.values()):
+                raise ValueError("repeated form fields")
+            submitted = {name: values[0] for name, values in raw_fields.items()}
+            clean_values = {
+                name: value for name, value in submitted.items() if value != ""
+            }
+            query = AggregateFilter.model_validate(clean_values)
+        except Exception:
+            return HTMLResponse(
+                _research_page(message="Invalid filters. Please review the form."),
+                status_code=422,
+            )
+
+        try:
+            count = count_patients(database_path, query)
+        except HTTPException as exc:
+            if exc.status_code == 403:
+                message = "Refused: Count suppressed for privacy."
+            else:
+                message = "Aggregate query unavailable."
+            return HTMLResponse(
+                _research_page(submitted, message),
+                status_code=exc.status_code,
+            )
+        return HTMLResponse(_research_page(submitted, f"Count: {count}"))
 
     return app

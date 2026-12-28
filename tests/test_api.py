@@ -60,6 +60,9 @@ def _query_database(path: Path) -> None:
         (f"p{i:02}", f"rx{i}", "RX_MET", dt.date(2020, 1, 1), None, 18, None, '["metformin"]', False, False, False)
         for i in range(12)
     ]
+    medications.append(
+        ("p20", "rx-single", "RX_MET", dt.date(2020, 1, 1), None, 18, None, '["metformin"]', False, False, False)
+    )
     connection.executemany(
         "INSERT INTO medications VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         medications,
@@ -76,6 +79,7 @@ def _query_database(path: Path) -> None:
     observations.append(("p10", "same-day", "4548-4", dt.date(2020, 1, 1), 6.4, "%", 18, False, False))
     # Strict greater-than: exactly 5.7 does not satisfy the lab filter.
     observations.append(("p11", "threshold", "4548-4", dt.date(2020, 2, 1), 5.7, "%", 18, False, False))
+    observations.append(("p20", "lab-single", "4548-4", dt.date(2020, 2, 1), 6.2, "%", 18, False, False))
     connection.executemany(
         "INSERT INTO observations VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
         observations,
@@ -161,3 +165,40 @@ def test_filters_are_typed_allowlisted_and_errors_do_not_echo_values(tmp_path: P
 
     row_endpoint = client.get("/patients")
     assert row_endpoint.status_code == 404
+
+
+def test_simple_research_page_uses_count_and_refusal_logic(tmp_path: Path) -> None:
+    database = tmp_path / "query.duckdb"
+    _query_database(database)
+    client = TestClient(create_app(database))
+
+    page = client.get("/")
+    assert page.status_code == 200
+    assert 'name="diagnosis_code"' in page.text
+    assert 'name="drug_ingredient"' in page.text
+    assert 'name="lab_code"' in page.text
+    assert 'name="lab_value_gt"' in page.text
+    assert 'name="min_age_at_first_drug"' in page.text
+    assert "Run research question" in page.text
+    assert "<script" not in page.text.lower()
+    assert "src=" not in page.text.lower()
+
+    form = {
+        "diagnosis_code": "D2",
+        "drug_ingredient": "metformin",
+        "lab_code": "4548-4",
+        "lab_value_gt": "5.7",
+        "min_age_at_first_drug": "18",
+        "lab_unit": "%",
+        "after_first_drug": "true",
+    }
+    counted = client.post("/research", data=form)
+    assert counted.status_code == 200
+    assert "Count: 10" in counted.text
+
+    form["diagnosis_code"] = "D_SINGLE"
+    refused = client.post("/research", data=form)
+    assert refused.status_code == 403
+    assert "Refused: Count suppressed for privacy." in refused.text
+    assert "Count: 1" not in refused.text
+    assert "p20" not in refused.text

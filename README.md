@@ -44,6 +44,10 @@ It exposes only `POST /aggregate-count`. Requests use typed diagnosis, drug,
 lab, and age filters; the API never accepts SQL or returns rows. Counts below
 10, or with fewer than 10 patients in the complement, are refused.
 
+Open `http://127.0.0.1:8000/` for a self-contained HTML form for the research
+question. It uses the same aggregate query and suppression rules and loads no
+external scripts or assets.
+
 Differencing and overlapping-query attacks are still possible; query logging,
 overlap checks, rate limits, and statistical noise are not implemented. Keep
 the API local/trusted until those controls exist.

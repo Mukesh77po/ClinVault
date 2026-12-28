@@ -89,3 +89,9 @@
   suppression thresholds. Direct pipeline runs in both modes had identical
   row accounting: 1,875,073 accepted, 14,710 rejected, 1,249 removed.
 - Final `python -m pytest -q`: 17 passed.
+
+## Follow-up — FastAPI form
+- Added a self-contained HTML research form to the existing FastAPI app. It
+  posts to the same typed aggregate filter and suppression code; no external
+  scripts or patient-level data are used.
+- Added page tests for a successful aggregate response and the refusal case.
